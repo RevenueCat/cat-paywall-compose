@@ -19,7 +19,10 @@ internal fun Project.configureKotlinAndroid(
   // AGP 9's CommonExtension only exposes properties; the configuration blocks live on the
   // concrete Application/Library extension types.
   commonExtension.apply {
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) requires compiling against API 37.1 or newer.
+    compileSdk {
+      version = release(37) { minorApiLevel = 2 }
+    }
     defaultConfig.minSdk = 24
     compileOptions.sourceCompatibility = JavaVersion.VERSION_17
     compileOptions.targetCompatibility = JavaVersion.VERSION_17
