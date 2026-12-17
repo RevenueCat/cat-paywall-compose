@@ -33,4 +33,7 @@ dependencies {
 
   // json parsing
   implementation(libs.kotlinx.serialization.json)
+
+  // Testing
+  testImplementation(libs.junit)
 }

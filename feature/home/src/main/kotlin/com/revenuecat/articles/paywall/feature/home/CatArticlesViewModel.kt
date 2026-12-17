@@ -103,6 +103,9 @@ class CatArticlesViewModel @Inject constructor(
       identifier = Checkpoints.ARTICLE_OPENED,
       customVariables = mapOf(Checkpoints.DAILY_LIMIT_REACHED to dailyLimitReached),
     ) {
+      // The Flow is a window over Home, so Home stays subscribed to the customer info it read
+      // before a purchase made in the Flow; a premium tap right after would show the paywall.
+      refreshCustomerInfo()
       val navigator = homeNavigator ?: return@checkpoint
       // Home stays composed while it transitions out, and an earlier pass may have opened an
       // article already: open only from Home itself.

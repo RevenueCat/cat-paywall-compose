@@ -255,6 +255,28 @@ class CatArticlesViewModelTest {
     )
   }
 
+  @Test
+  fun `a passed article_opened re-reads the customer info Home keeps showing`() = runTest(
+    testDispatcher,
+  ) {
+    every { mockPaywallsRepository.fetchCustomerInfo() } returnsMany listOf(
+      flowOf(ApiResponse.Success(customerInfoBeforePurchase)),
+      flowOf(ApiResponse.Success(customerInfoAfterPurchase)),
+    )
+    val viewModel = createViewModel()
+    viewModel.attachNavigator(FakeNavigator())
+
+    viewModel.customerInfo.test {
+      assertNull(awaitItem())
+      assertSame(customerInfoBeforePurchase, awaitItem())
+
+      viewModel.openArticle(article, dailyLimitReached = true)
+      checkpointCallbacks.single()(subscriber)
+
+      assertSame(customerInfoAfterPurchase, awaitItem())
+    }
+  }
+
   // ========== bookmark_tapped ==========
 
   @Test

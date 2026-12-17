@@ -20,8 +20,8 @@ Readers with `premium` pass straight through both.
 
 | Checkpoint | When the app calls it | Custom variables | What runs when the reader passes |
 | ---------- | --------------------- | ---------------- | -------------------------------- |
-| `article_opened` | Every article tap on Home, except a premium-only article the reader can't open yet. That one keeps the chapter 5 paywall, because Flows served at a Checkpoint never show exit offers. Called for subscribers too. | `daily_limit_reached`: `true` when today's read count is 3 or more | The article opens. |
-| `bookmark_tapped` | Every bookmark tap, on a Home card and on the article screen. Called for every reader. | None | The bookmark toggles, but only if `premium` is active in the result's `CustomerInfo`. Bookmarks stay a premium feature even if a rule serves a soft paywall or no rule matches. |
+| `article_opened` | Every article tap on Home, except a premium-only article the reader can't open yet. That one keeps the chapter 5 paywall, because Flows served at a Checkpoint never show exit offers. Called for subscribers too. | `daily_limit_reached`: `true` when today's read count is 3 or more | The article opens, if Home is still the current screen. |
+| `bookmark_tapped` | Every bookmark tap, on a Home card and on the article screen. Called for every reader. | None | The bookmark is set to the state the reader tapped for, only if `premium` is active in the result's `CustomerInfo`. Bookmarks stay a premium feature even if a rule serves a soft paywall or no rule matches. |
 
 The quota threshold of 3 stays in the app. Rules can compare a number variable only with "is" and "is not", so the app sends a boolean and the dashboard decides what to serve.
 
