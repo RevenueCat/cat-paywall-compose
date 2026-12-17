@@ -11,7 +11,7 @@ Readers with `premium` pass straight through both.
 
 ## Before you start
 
-- Your project is enrolled in the Targeting by Checkpoint beta, on a Pro or Enterprise plan. Once it is enrolled, the sidebar shows **Flows and Paywalls** where it used to show **Paywalls**. If you still see **Paywalls**, ask your RevenueCat contact to enroll the project.
+- Your project is enrolled in the Targeting by Checkpoint beta, on a Pro or Enterprise plan. When it is, the sidebar shows **Flows and Paywalls** where it used to show **Paywalls**, and the paywall editor lists offerings that already have a paywall under **Paywall attached**. If you still see **Paywalls**, or the offering picker says "No Offering without a paywall available for selection", the project is not enrolled yet: ask your RevenueCat contact to enroll it.
 - The app uses the RevenueCat Android SDK 11.10.0 or later. This sample uses `purchases = "11.10.1"` in `gradle/libs.versions.toml`.
 - RevenueCat completes purchases, which Checkpoints require. The app sets `purchasesAreCompletedBy(PurchasesAreCompletedBy.REVENUECAT)`.
 - You finished chapters 1 to 4: the `premium` entitlement, a default offering, and a published paywall.
@@ -29,7 +29,7 @@ The quota threshold of 3 stays in the app. Rules can compare a number variable o
 
 ### 1. Let the app register the Checkpoints
 
-A Checkpoint appears in the dashboard the first time the SDK reaches it. The Flow editor in step 3 also lets you pick an offering that already has a paywall only once the project has a Checkpoint.
+A Checkpoint appears in the dashboard the first time the SDK reaches it.
 
 1. Run the app with your API key and a network connection.
 2. As a free reader, tap a free article on Home, go back, and tap a bookmark icon. With no rules yet, the article opens and the bookmark tap does nothing.
@@ -39,45 +39,63 @@ A Checkpoint appears in the dashboard the first time the SDK reaches it. The Flo
 
 Rules can only target custom variables that already exist in the project.
 
-1. Open any paywall in the editor, for example your default offering's paywall: **Product catalog** > **Offerings** > your offering > **Flows and Paywalls** tab.
-2. Select a screen on the canvas, then open **Screen logic** in the left sidebar. The docs call it **Paywall logic**. It stays disabled until a screen is selected.
-3. Select the **Variables** tab and click **Create variable**.
-4. Set **Type** to **Boolean**, **Name** to `daily_limit_reached`, and **Default value** to `false`. Click **Create**.
+1. Open any paywall in the editor from **Flows and Paywalls**.
+2. In the left sidebar, open **Screen logic** (the `</>` icon), select the **Variables** tab, and click **Create variable**. The docs call this tab **Paywall logic**.
+
+   ![Screen logic, Variables tab](images/screen-logic-variables.png)
+
+3. In **New custom variable**, set **Type** to **Boolean**, **Name** to `daily_limit_reached`, and **Default value** to `false`. Click **Create**.
+
+   ![New custom variable dialog](images/new-custom-variable.png)
 
 Custom variables belong to the whole project, so you create this one only once.
 
 ### 3. Create the hard paywall Flow
 
-Duplicate the paywall instead of changing it. The default offering's paywall stays as it is for the premium-article paywall (chapter 5) and the slide-to-unlock screen (chapter 6), and only the Checkpoint rules serve the copy. The steps below assume Targeting by Checkpoint is enabled, so the paywall list is called **Flows and Paywalls**.
+Duplicate the paywall instead of changing it. The original stays the offering's default Flow, which the premium-article paywall (chapter 5) and the slide-to-unlock screen (chapter 6) use. Only the Checkpoint rules serve the copy.
 
-1. In the sidebar, open **Flows and Paywalls**.
-2. On your paywall's row, open the three-dot menu and choose **Duplicate to this project**.
-3. Set **Duplicated paywall name** to, for example, `Cat Articles hard paywall`. Leave **Duplicate offering** unchecked so the copy uses the same offering. Click **Duplicate paywall**. The copy appears in the inactive list.
-4. The copy opens in the editor. In the left sidebar, open **Settings** and check that **Offering** shows your default offering. If it is empty, choose it. The original paywall stays the offering's default Flow, and the copy reaches readers only through Targeting rules.
-5. Select the paywall screen. In **Paywall properties**, under **Gating access**, set **Type** to **Hard**.
-6. In **Unlocked by**, choose `premium`. If `premium` is your project's only entitlement, the field is hidden and the paywall is gated on `premium` automatically.
-7. Click **Publish**.
+1. In **Flows and Paywalls**, find the paywall your default offering uses. Several paywalls can share a name, so check the offering each row shows.
+2. Open its three-dot menu and choose **Duplicate to this project**. Name the copy, for example `cat_article_hard_paywalls`, leave **Duplicate offering** unchecked, and click **Duplicate paywall**.
+3. In the copy's editor, click an empty area of the paywall screen on the canvas. Clicking a text or a button selects that component instead, and the settings below don't appear.
+4. The right panel shows **Paywall properties**. Under **Select an offering**, set **Identifier** to your default offering. It is listed under **Paywall attached**, because the original paywall already uses it. In a project with Checkpoints, the offering is set here, not in the left **Settings** panel.
+5. Under **Gating access**, set **Type** to **Hard**. If an **Unlocked by** field appears, make sure `premium` is selected. With a single entitlement in the project, the field is hidden and the paywall is gated on it automatically.
+
+   ![Gating access set to Hard](images/gating-access-hard.png)
+
+6. Click **Publish**.
 
 ### 4. Rule for `article_opened`
 
-1. In the sidebar, open **Targeting** and click **New rule**.
-2. **Checkpoints**: choose `article_opened`. If you skipped step 1, choose **New checkpoint**, enter `article_opened` as the **Name**, and click **Save checkpoint**. The identifier must match the app exactly, including case.
-3. **Audience**: click the audience and set **Audience source** to **Custom filters**. Add these two conditions in the same group, so both must match:
-   - **Active entitlements** **does not contain** `premium`.
-   - Click **Add condition**, then pick `daily_limit_reached` under **Custom variables**, **is**, `true`.
+1. In the sidebar, open **Targeting** and click **New rule**. The editor shows **Targeting rule setup** with three steps, **Checkpoints**, **Audience** and **Flow**, and draws the rule on the canvas. To rename the rule, click the pencil icon next to **New rule**.
 
-   Click **Apply**.
-4. **Flow**: choose `Cat Articles hard paywall`.
-5. The rule is saved as an inactive draft. The docs show a **Save draft** button for this step. The current dashboard saves the draft automatically once you pick a Checkpoint, so click **Save draft** only if your dashboard shows it.
-6. Click **Make live**. The rule goes live right away. If the Flow were still a draft, this would publish it too.
+   ![A new rule on the canvas](images/rule-start-canvas.png)
+
+2. **Checkpoints**: choose `article_opened`.
+3. **Audience**: open it and set **Audience source** to **Custom filters**. Add these two conditions in the same group, so both must match, then click **Apply**:
+   - **Active entitlements** **does not contain** `premium`.
+   - Click **Add condition**, pick `daily_limit_reached`, **is**, **True**.
+
+   The step then lists both conditions:
+
+   ![Audience step with both conditions](images/rule-audience-summary.png)
+
+4. **Flow**: choose `cat_article_hard_paywalls`. The canvas previews it.
+
+   ![Flow step with the hard paywall](images/rule-flow-make-live.png)
+
+5. The editor keeps your work as a **Draft version**. Click **Make live**. If the Flow were still a draft, this would publish it too.
 
 ### 5. Rule for `bookmark_tapped`
 
 1. In **Targeting**, click **New rule**.
-2. **Checkpoints**: choose `bookmark_tapped`, or create it with **New checkpoint** as above.
-3. **Audience**: **Custom filters** with one condition: **Active entitlements** **does not contain** `premium`. Click **Apply**.
-4. **Flow**: choose `Cat Articles hard paywall`.
+2. **Checkpoints**: choose `bookmark_tapped`.
+3. **Audience**: **Custom filters** with one condition, **Active entitlements** **does not contain** `premium`. Click **Apply**.
+4. **Flow**: choose `cat_article_hard_paywalls`.
 5. Click **Make live**.
+
+**Targeting** now lists one live rule under each Checkpoint:
+
+![Both rules live in Targeting](images/targeting-rules-live.png)
 
 ### Rule order
 
