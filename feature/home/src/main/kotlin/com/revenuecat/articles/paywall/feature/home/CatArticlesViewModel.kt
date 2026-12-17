@@ -19,6 +19,9 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.revenuecat.articles.paywall.core.model.Article
+import com.revenuecat.articles.paywall.core.model.Checkpoints
+import com.revenuecat.articles.paywall.core.navigation.CatArticlesNavigator
+import com.revenuecat.articles.paywall.core.navigation.CatArticlesScreen
 import com.revenuecat.articles.paywall.coredata.repository.ArticlesRepository
 import com.revenuecat.articles.paywall.coredata.repository.BookmarksRepository
 import com.revenuecat.articles.paywall.coredata.repository.PaywallsRepository
@@ -41,7 +44,7 @@ import javax.inject.Inject
 class CatArticlesViewModel @Inject constructor(
   repository: ArticlesRepository,
   private val bookmarksRepository: BookmarksRepository,
-  paywallsRepository: PaywallsRepository,
+  private val paywallsRepository: PaywallsRepository,
   readingTrackerRepository: ReadingTrackerRepository,
 ) : ViewModel() {
 
@@ -82,8 +85,46 @@ class CatArticlesViewModel @Inject constructor(
       initialValue = 0,
     )
 
-  fun toggleBookmark(articleTitle: String) {
-    viewModelScope.launch { bookmarksRepository.toggleBookmark(articleTitle) }
+  // Attached only while Home is composed, so a pass that arrives while Home is gone is dropped
+  // instead of opening an article on a later visit. The SDK re-presents its sheet after a
+  // rotation, so a pass from it reaches the recreated screen's navigator.
+  private var homeNavigator: CatArticlesNavigator? = null
+
+  fun attachNavigator(navigator: CatArticlesNavigator) {
+    homeNavigator = navigator
+  }
+
+  fun detachNavigator(navigator: CatArticlesNavigator) {
+    if (homeNavigator === navigator) homeNavigator = null
+  }
+
+  fun openArticle(article: Article, dailyLimitReached: Boolean) {
+    paywallsRepository.checkpoint(
+      identifier = Checkpoints.ARTICLE_OPENED,
+      customVariables = mapOf(Checkpoints.DAILY_LIMIT_REACHED to dailyLimitReached),
+    ) {
+      // The Flow is a window over Home, so Home stays subscribed to the customer info it read
+      // before a purchase made in the Flow; a premium tap right after would show the paywall.
+      refreshCustomerInfo()
+      val navigator = homeNavigator ?: return@checkpoint
+      // Home stays composed while it transitions out, and an earlier pass may have opened an
+      // article already: open only from Home itself.
+      if (navigator.currentScreen == CatArticlesScreen.CatHome) {
+        navigator.navigate(CatArticlesScreen.CatArticle(article))
+      }
+    }
+  }
+
+  /** Sets the bookmark to [bookmarked], the state the reader asked for when they tapped. */
+  fun setBookmarked(articleTitle: String, bookmarked: Boolean, entitlementIdentifier: String) {
+    paywallsRepository.checkpoint(Checkpoints.BOOKMARK_TAPPED) { customerInfo ->
+      // A purchase in the Flow changes the entitlement this screen shows.
+      refreshCustomerInfo()
+      // Bookmarks stay premium-only even when the dashboard serves a soft paywall or no Flow.
+      if (customerInfo.entitlements[entitlementIdentifier]?.isActive == true) {
+        viewModelScope.launch { bookmarksRepository.setBookmarked(articleTitle, bookmarked) }
+      }
+    }
   }
 
   /** Re-reads [customerInfo], which is otherwise read only once per subscription. */

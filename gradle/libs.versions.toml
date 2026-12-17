@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
-purchases = "11.5.0"
+purchases = "11.10.1"
 activityCompose = "1.13.0"
 androidxComposeMaterial3 = "1.5.0"
 androidxComposeConstraintLayout = "1.1.2"

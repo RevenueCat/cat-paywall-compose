@@ -58,6 +58,8 @@ android {
 dependencies {
   api(projects.core.model)
   api(projects.core.network)
+  // Targeting by Checkpoint lives in RevenueCatUI
+  implementation(libs.revenuecat.ui)
   implementation(libs.androidx.junit.ktx)
   implementation(libs.androidx.datastore.preferences)
 

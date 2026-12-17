@@ -19,5 +19,5 @@ import kotlinx.coroutines.flow.Flow
 
 interface BookmarksRepository {
   val bookmarkedArticleTitles: Flow<Set<String>>
-  suspend fun toggleBookmark(articleTitle: String)
+  suspend fun setBookmarked(articleTitle: String, bookmarked: Boolean)
 }

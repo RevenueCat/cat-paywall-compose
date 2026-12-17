@@ -29,6 +29,10 @@ import com.revenuecat.purchases.awaitLogIn
 import com.revenuecat.purchases.awaitLogOut
 import com.revenuecat.purchases.awaitOfferings
 import com.revenuecat.purchases.awaitPurchase
+import com.revenuecat.purchases.ui.revenuecatui.CustomVariableValue
+import com.revenuecat.purchases.ui.revenuecatui.ExperimentalPreviewRevenueCatUIPurchasesAPI
+import com.revenuecat.purchases.ui.revenuecatui.checkpoints.CheckpointParams
+import com.revenuecat.purchases.ui.revenuecatui.checkpoints.checkpoint
 import com.skydoves.sandwich.ApiResponse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -96,4 +100,16 @@ internal class PaywallsRepositoryImpl @Inject constructor(
   }.flowOn(ioDispatcher)
 
   override fun isAnonymous(): Boolean = Purchases.sharedInstance.isAnonymous
+
+  @OptIn(ExperimentalPreviewRevenueCatUIPurchasesAPI::class)
+  override fun checkpoint(
+    identifier: String,
+    customVariables: Map<String, Boolean>,
+    onPassed: (CustomerInfo) -> Unit,
+  ) {
+    val params = CheckpointParams {
+      setCustomVariables(customVariables.mapValues { CustomVariableValue.Boolean(it.value) })
+    }
+    Purchases.sharedInstance.checkpoint(identifier, params) { result -> onPassed(result.customer) }
+  }
 }

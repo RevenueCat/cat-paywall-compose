@@ -39,4 +39,17 @@ interface PaywallsRepository {
   fun logOut(): Flow<ApiResponse<CustomerInfo>>
 
   fun isAnonymous(): Boolean
+
+  /**
+   * Fires the Targeting by Checkpoint [identifier]; the dashboard rules decide whether a Flow is
+   * presented. [onPassed] runs on the main thread with the latest customer info once the user
+   * passes the checkpoint. It never runs when they back out of the Flow, when the checkpoint cannot
+   * be served, or when another checkpoint Flow is already on screen. It can run after the screen
+   * that fired the checkpoint is gone.
+   */
+  fun checkpoint(
+    identifier: String,
+    customVariables: Map<String, Boolean> = emptyMap(),
+    onPassed: (CustomerInfo) -> Unit,
+  )
 }

@@ -18,6 +18,7 @@ package com.revenuecat.articles.paywall.feature.article
 import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.revenuecat.articles.paywall.core.model.Checkpoints
 import com.revenuecat.articles.paywall.core.model.DAILY_FREE_ARTICLE_LIMIT
 import com.revenuecat.articles.paywall.coredata.repository.BookmarksRepository
 import com.revenuecat.articles.paywall.coredata.repository.PaywallsRepository
@@ -30,10 +31,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -44,7 +47,10 @@ class CatArticlesDetailViewModel @Inject constructor(
   private val readingTrackerRepository: ReadingTrackerRepository,
 ) : ViewModel() {
 
-  val customerInfo = repository.fetchCustomerInfo()
+  private val customerInfoRequests = MutableStateFlow(0)
+
+  val customerInfo = customerInfoRequests
+    .flatMapLatest { repository.fetchCustomerInfo() }
     .map { response ->
       response.fold(
         onSuccess = { it },
@@ -113,11 +119,15 @@ class CatArticlesDetailViewModel @Inject constructor(
     viewModelScope.launch { readingTrackerRepository.recordArticleRead(articleTitle) }
   }
 
-  fun toggleBookmark(articleTitle: String, isPremium: Boolean, onNotPremium: () -> Unit) {
-    if (!isPremium) {
-      onNotPremium()
-      return
+  /** Sets the bookmark to [bookmarked], the state the reader asked for when they tapped. */
+  fun setBookmarked(articleTitle: String, bookmarked: Boolean, entitlementIdentifier: String) {
+    repository.checkpoint(Checkpoints.BOOKMARK_TAPPED) { customerInfo ->
+      // A purchase in the Flow changes the entitlement this screen shows.
+      customerInfoRequests.update { it + 1 }
+      // Bookmarks stay premium-only even when the dashboard serves a soft paywall or no Flow.
+      if (customerInfo.entitlements[entitlementIdentifier]?.isActive == true) {
+        viewModelScope.launch { bookmarksRepository.setBookmarked(articleTitle, bookmarked) }
+      }
     }
-    viewModelScope.launch { bookmarksRepository.toggleBookmark(articleTitle) }
   }
 }

@@ -146,11 +146,7 @@ private fun CatArticlesDetailContent(
     backgroundBrush = backgroundBrush,
     isBookmarked = isBookmarked,
     onToggleBookmark = {
-      viewModel.toggleBookmark(
-        articleTitle = article.title,
-        isPremium = isEntitled,
-        onNotPremium = navigateToPaywalls,
-      )
+      viewModel.setBookmarked(article.title, !isBookmarked, entitlementIdentifier)
     },
   )
 
