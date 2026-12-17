@@ -145,7 +145,9 @@ private fun CatArticlesDetailContent(
     navigateUp = navigateUp,
     backgroundBrush = backgroundBrush,
     isBookmarked = isBookmarked,
-    onToggleBookmark = { viewModel.toggleBookmark(article.title, entitlementIdentifier) },
+    onToggleBookmark = {
+      viewModel.setBookmarked(article.title, !isBookmarked, entitlementIdentifier)
+    },
   )
 
   DetailsHeader(

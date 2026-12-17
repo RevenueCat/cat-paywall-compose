@@ -136,9 +136,9 @@ Now, build and run the project. You should see the paywall dialog appear in the 
 
 Articles come from a pinned revision of the [articles gist](https://gist.githubusercontent.com/skydoves/f3836488f8d4f1bf3e3c239759d92c0d/raw/1376ef30281e9c9c0322c88281ea09d572b892a4/articles.json). Articles marked with `"premium": true` are premium-only; articles without the key are free (`Article.premium` defaults to `false`).
 
-Tapping a premium article without the `premium` entitlement shows the premium paywall (`requiresPremiumPaywall` in `core/model`). Premium articles never open without the entitlement, and the daily free quota never gates them.
+Tapping an article on the home grid runs `resolveHomeArticleRoute` in `core/model`. A premium article without the `premium` entitlement shows the premium paywall; premium articles never open without the entitlement, and the daily free quota never gates them. Every other tap goes through the `article_opened` checkpoint (see Targeting by Checkpoint below).
 
-Every other tap on the home grid goes through the `article_opened` checkpoint (see Targeting by Checkpoint below). The bookmarks list skips the checkpoint and applies only the premium-only rule, so a lapsed subscriber tapping a bookmarked premium article still gets the premium paywall. Premium articles show a "Premium" pill, with a lock while the user is not entitled.
+The bookmarks list skips the checkpoint and applies only the premium-only rule, so a lapsed subscriber tapping a bookmarked premium article still gets the premium paywall. Premium articles show a "Premium" pill, with a lock while the user is not entitled.
 
 The premium paywall is `PremiumPaywallDialog` in `feature/paywalls`, built on RevenueCatUI's `PaywallDialog`. When a purchase or restore activates the `premium` entitlement, the dialog closes and the tapped article opens. Closing it without purchasing keeps the user where they were.
 
@@ -157,14 +157,14 @@ See [Creating Paywalls](https://www.revenuecat.com/docs/tools/paywalls/creating-
 
 [Targeting by Checkpoint](https://www.revenuecat.com/docs/tools/targeting/checkpoints?utm_medium=organic&utm_source=github&utm_campaign=advocate) lets rules in the RevenueCat dashboard decide what a reader sees at named moments in the app, without an app update. The app fires two checkpoints:
 
-- `article_opened`: tapping an article on the home grid, except a premium article the reader is not entitled to. It sends the boolean custom variable `daily_limit_reached`, true once 3 articles were read today. The article opens when the reader passes the checkpoint.
-- `bookmark_tapped`: tapping a bookmark toggle on the home grid or the article screen. The bookmark toggles only if the `premium` entitlement is active when the reader passes, so bookmarks stay a premium feature even if a rule serves a soft paywall or no rule matches.
+- `article_opened`: tapping an article on the home grid, except a premium article the reader is not entitled to. It sends the boolean custom variable `daily_limit_reached`, true once 3 articles were read today. The article opens when the reader passes the checkpoint while the home grid is still on screen.
+- `bookmark_tapped`: tapping a bookmark toggle on the home grid or the article screen. The bookmark changes to what the reader tapped for, and only if the `premium` entitlement is active when the reader passes, so bookmarks stay a premium feature even if a rule serves a soft paywall or no rule matches.
 
 The quota stays in the app (`isDailyLimitReached` in `core/model`) because rules can compare a number variable only for equality, so they read the boolean instead.
 
 Premium-only articles do not use a checkpoint: Flows served at a checkpoint never show exit offers, so those taps keep `PremiumPaywallDialog` and its exit offer.
 
-With no rules, the app presents nothing at either checkpoint: free articles open past the daily quota (the article screen still shows its daily-limit block), and bookmark taps do nothing for readers without `premium`.
+Every tap that fires a checkpoint needs a real API key and one successful fetch of the SDK's configuration. With the default placeholder key, or on a first launch while offline, the SDK shows its configuration error and nothing opens or changes, subscribers included. After that fetch, with no rules the app presents nothing at either checkpoint: free articles open past the daily quota (the article screen still shows its daily-limit block), and bookmark taps do nothing for readers without `premium`.
 
 The SDK call is `PaywallsRepository.checkpoint` in `core/data`, opted in with `@OptIn(ExperimentalPreviewRevenueCatUIPurchasesAPI::class)` (this app pins RevenueCat SDK 11.10.1). The names live in `Checkpoints` in `core/model`. For step-by-step dashboard setup, see the [Targeting by Checkpoint setup guide](docs/setup-guide/README.md).
 

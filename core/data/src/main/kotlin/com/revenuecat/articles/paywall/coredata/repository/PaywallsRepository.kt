@@ -43,8 +43,9 @@ interface PaywallsRepository {
   /**
    * Fires the Targeting by Checkpoint [identifier]; the dashboard rules decide whether a Flow is
    * presented. [onPassed] runs on the main thread with the latest customer info once the user
-   * passes the checkpoint, and never runs when they back out of the Flow or it cannot be served.
-   * It can run after the screen that fired the checkpoint is gone.
+   * passes the checkpoint. It never runs when they back out of the Flow, when the checkpoint cannot
+   * be served, or when another checkpoint Flow is already on screen. It can run after the screen
+   * that fired the checkpoint is gone.
    */
   fun checkpoint(
     identifier: String,

@@ -119,13 +119,14 @@ class CatArticlesDetailViewModel @Inject constructor(
     viewModelScope.launch { readingTrackerRepository.recordArticleRead(articleTitle) }
   }
 
-  fun toggleBookmark(articleTitle: String, entitlementIdentifier: String) {
+  /** Sets the bookmark to [bookmarked], the state the reader asked for when they tapped. */
+  fun setBookmarked(articleTitle: String, bookmarked: Boolean, entitlementIdentifier: String) {
     repository.checkpoint(Checkpoints.BOOKMARK_TAPPED) { customerInfo ->
       // A purchase in the Flow changes the entitlement this screen shows.
       customerInfoRequests.update { it + 1 }
       // Bookmarks stay premium-only even when the dashboard serves a soft paywall or no Flow.
       if (customerInfo.entitlements[entitlementIdentifier]?.isActive == true) {
-        viewModelScope.launch { bookmarksRepository.toggleBookmark(articleTitle) }
+        viewModelScope.launch { bookmarksRepository.setBookmarked(articleTitle, bookmarked) }
       }
     }
   }

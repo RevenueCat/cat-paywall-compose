@@ -19,12 +19,17 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 
 interface CatArticlesNavigator {
+  /** The screen on top of the back stack. */
+  val currentScreen: NavKey?
   fun navigate(screen: CatArticlesScreen)
   fun navigateUp(): Boolean
 }
 
 class CatArticlesNavigatorImpl(private val backStack: NavBackStack<NavKey>) :
   CatArticlesNavigator {
+
+  override val currentScreen: NavKey?
+    get() = backStack.lastOrNull()
 
   override fun navigate(screen: CatArticlesScreen) {
     backStack.add(screen)

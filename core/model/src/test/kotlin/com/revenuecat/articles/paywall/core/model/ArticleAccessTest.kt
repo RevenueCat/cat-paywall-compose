@@ -15,6 +15,7 @@
  */
 package com.revenuecat.articles.paywall.core.model
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,6 +28,55 @@ class ArticleAccessTest {
 
   private val freeArticle = MockUtils.mockArticle
   private val premiumArticle = MockUtils.mockArticle.copy(premium = true)
+
+  // ========== Home route ==========
+
+  @Test
+  fun `non-entitled premium article at the limit gets the premium paywall, not the checkpoint`() {
+    val route = resolveHomeArticleRoute(premiumArticle, isEntitled = false, todayReadCount = 3)
+
+    assertEquals(HomeArticleRoute.PremiumPaywall, route)
+  }
+
+  @Test
+  fun `non-entitled premium article with 0 reads gets the premium paywall`() {
+    val route = resolveHomeArticleRoute(premiumArticle, isEntitled = false, todayReadCount = 0)
+
+    assertEquals(HomeArticleRoute.PremiumPaywall, route)
+  }
+
+  @Test
+  fun `entitled user at the limit goes through the checkpoint, limit reached`() {
+    assertEquals(
+      HomeArticleRoute.Checkpoint(dailyLimitReached = true),
+      resolveHomeArticleRoute(freeArticle, isEntitled = true, todayReadCount = 3),
+    )
+    assertEquals(
+      HomeArticleRoute.Checkpoint(dailyLimitReached = true),
+      resolveHomeArticleRoute(premiumArticle, isEntitled = true, todayReadCount = 10),
+    )
+  }
+
+  @Test
+  fun `entitled user under the daily limit goes through the checkpoint`() {
+    val route = resolveHomeArticleRoute(premiumArticle, isEntitled = true, todayReadCount = 1)
+
+    assertEquals(HomeArticleRoute.Checkpoint(dailyLimitReached = false), route)
+  }
+
+  @Test
+  fun `non-entitled free article under the daily limit goes through the checkpoint`() {
+    val route = resolveHomeArticleRoute(freeArticle, isEntitled = false, todayReadCount = 2)
+
+    assertEquals(HomeArticleRoute.Checkpoint(dailyLimitReached = false), route)
+  }
+
+  @Test
+  fun `non-entitled free article at the limit goes through the checkpoint, limit reached`() {
+    val route = resolveHomeArticleRoute(freeArticle, isEntitled = false, todayReadCount = 3)
+
+    assertEquals(HomeArticleRoute.Checkpoint(dailyLimitReached = true), route)
+  }
 
   // ========== Premium-only rule ==========
 

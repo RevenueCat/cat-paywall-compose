@@ -34,11 +34,10 @@ internal class BookmarksRepositoryImpl @Inject constructor(
     prefs[bookmarksKey] ?: emptySet()
   }
 
-  override suspend fun toggleBookmark(articleTitle: String) {
+  override suspend fun setBookmarked(articleTitle: String, bookmarked: Boolean) {
     dataStore.edit { prefs ->
       val current = prefs[bookmarksKey] ?: emptySet()
-      prefs[bookmarksKey] =
-        if (articleTitle in current) current - articleTitle else current + articleTitle
+      prefs[bookmarksKey] = if (bookmarked) current + articleTitle else current - articleTitle
     }
   }
 }

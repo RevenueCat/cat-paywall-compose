@@ -20,7 +20,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.revenuecat.articles.paywall.core.model.Article
 import com.revenuecat.articles.paywall.core.model.Checkpoints
-import com.revenuecat.articles.paywall.core.model.isDailyLimitReached
+import com.revenuecat.articles.paywall.core.navigation.CatArticlesNavigator
+import com.revenuecat.articles.paywall.core.navigation.CatArticlesScreen
 import com.revenuecat.articles.paywall.coredata.repository.ArticlesRepository
 import com.revenuecat.articles.paywall.coredata.repository.BookmarksRepository
 import com.revenuecat.articles.paywall.coredata.repository.PaywallsRepository
@@ -28,16 +29,12 @@ import com.revenuecat.articles.paywall.coredata.repository.ReadingTrackerReposit
 import com.revenuecat.purchases.CustomerInfo
 import com.skydoves.sandwich.fold
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,7 +45,7 @@ class CatArticlesViewModel @Inject constructor(
   repository: ArticlesRepository,
   private val bookmarksRepository: BookmarksRepository,
   private val paywallsRepository: PaywallsRepository,
-  private val readingTrackerRepository: ReadingTrackerRepository,
+  readingTrackerRepository: ReadingTrackerRepository,
 ) : ViewModel() {
 
   val uiState: StateFlow<HomeUiState> = repository.fetchArticles()
@@ -88,35 +85,41 @@ class CatArticlesViewModel @Inject constructor(
       initialValue = 0,
     )
 
-  // Held here, not in the screen: the checkpoint callback can arrive after a configuration change.
-  private val articlesToOpenChannel = Channel<Article>(Channel.BUFFERED)
+  // Attached only while Home is composed, so a pass that arrives while Home is gone is dropped
+  // instead of opening an article on a later visit. The SDK re-presents its sheet after a
+  // rotation, so a pass from it reaches the recreated screen's navigator.
+  private var homeNavigator: CatArticlesNavigator? = null
 
-  /** Articles to open, each emitted once its `article_opened` checkpoint passes. */
-  val articlesToOpen: Flow<Article> = articlesToOpenChannel.receiveAsFlow()
+  fun attachNavigator(navigator: CatArticlesNavigator) {
+    homeNavigator = navigator
+  }
 
-  fun openArticle(article: Article) {
-    viewModelScope.launch {
-      val todayReadCount = readingTrackerRepository.todayReadCount.first()
-      paywallsRepository.checkpoint(
-        identifier = Checkpoints.ARTICLE_OPENED,
-        customVariables = mapOf(
-          Checkpoints.DAILY_LIMIT_REACHED to isDailyLimitReached(todayReadCount),
-        ),
-      ) {
-        // A purchase in the Flow changes the entitlement this screen shows.
-        refreshCustomerInfo()
-        articlesToOpenChannel.trySend(article)
+  fun detachNavigator(navigator: CatArticlesNavigator) {
+    if (homeNavigator === navigator) homeNavigator = null
+  }
+
+  fun openArticle(article: Article, dailyLimitReached: Boolean) {
+    paywallsRepository.checkpoint(
+      identifier = Checkpoints.ARTICLE_OPENED,
+      customVariables = mapOf(Checkpoints.DAILY_LIMIT_REACHED to dailyLimitReached),
+    ) {
+      val navigator = homeNavigator ?: return@checkpoint
+      // Home stays composed while it transitions out, and an earlier pass may have opened an
+      // article already: open only from Home itself.
+      if (navigator.currentScreen == CatArticlesScreen.CatHome) {
+        navigator.navigate(CatArticlesScreen.CatArticle(article))
       }
     }
   }
 
-  fun toggleBookmark(articleTitle: String, entitlementIdentifier: String) {
+  /** Sets the bookmark to [bookmarked], the state the reader asked for when they tapped. */
+  fun setBookmarked(articleTitle: String, bookmarked: Boolean, entitlementIdentifier: String) {
     paywallsRepository.checkpoint(Checkpoints.BOOKMARK_TAPPED) { customerInfo ->
       // A purchase in the Flow changes the entitlement this screen shows.
       refreshCustomerInfo()
       // Bookmarks stay premium-only even when the dashboard serves a soft paywall or no Flow.
       if (customerInfo.entitlements[entitlementIdentifier]?.isActive == true) {
-        viewModelScope.launch { bookmarksRepository.toggleBookmark(articleTitle) }
+        viewModelScope.launch { bookmarksRepository.setBookmarked(articleTitle, bookmarked) }
       }
     }
   }

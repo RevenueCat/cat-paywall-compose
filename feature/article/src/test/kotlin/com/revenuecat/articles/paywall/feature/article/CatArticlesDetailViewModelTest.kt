@@ -80,34 +80,34 @@ class CatArticlesDetailViewModelTest {
   }
 
   @Test
-  fun `toggleBookmark fires bookmark_tapped and toggles once it passes with premium active`() =
+  fun `setBookmarked sets the tapped state once bookmark_tapped passes with premium`() =
     runTest(testDispatcher) {
       val viewModel = createViewModel()
 
-      viewModel.toggleBookmark("Cats", entitlementIdentifier = "premium")
+      viewModel.setBookmarked("Cats", bookmarked = false, entitlementIdentifier = "premium")
       runCurrent()
       verify(exactly = 1) {
         mockPaywallsRepository.checkpoint("bookmark_tapped", emptyMap(), any())
       }
-      coVerify(exactly = 0) { mockBookmarksRepository.toggleBookmark(any()) }
+      coVerify(exactly = 0) { mockBookmarksRepository.setBookmarked(any(), any()) }
 
       onCheckpointPassed.captured(customerInfo(premiumEntitlement(active = true)))
       runCurrent()
 
-      coVerify(exactly = 1) { mockBookmarksRepository.toggleBookmark("Cats") }
+      coVerify(exactly = 1) { mockBookmarksRepository.setBookmarked("Cats", false) }
     }
 
   @Test
-  fun `toggleBookmark does nothing when bookmark_tapped passes without premium`() = runTest(
+  fun `setBookmarked does nothing when bookmark_tapped passes without premium`() = runTest(
     testDispatcher,
   ) {
     val viewModel = createViewModel()
 
-    viewModel.toggleBookmark("Cats", entitlementIdentifier = "premium")
+    viewModel.setBookmarked("Cats", bookmarked = true, entitlementIdentifier = "premium")
     onCheckpointPassed.captured(customerInfo(premium = null))
     runCurrent()
 
-    coVerify(exactly = 0) { mockBookmarksRepository.toggleBookmark(any()) }
+    coVerify(exactly = 0) { mockBookmarksRepository.setBookmarked(any(), any()) }
   }
 
   @Test
@@ -124,7 +124,7 @@ class CatArticlesDetailViewModelTest {
       assertNull(awaitItem())
       assertSame(customerInfoBeforePurchase, awaitItem())
 
-      viewModel.toggleBookmark("Cats", entitlementIdentifier = "premium")
+      viewModel.setBookmarked("Cats", bookmarked = true, entitlementIdentifier = "premium")
       onCheckpointPassed.captured(customerInfo(premiumEntitlement(active = true)))
 
       assertSame(customerInfoAfterPurchase, awaitItem())

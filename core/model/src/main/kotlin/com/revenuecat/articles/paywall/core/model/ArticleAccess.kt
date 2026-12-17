@@ -30,3 +30,25 @@ fun isDailyLimitReached(
   todayReadCount: Int,
   dailyFreeLimit: Int = DAILY_FREE_ARTICLE_LIMIT,
 ): Boolean = todayReadCount >= dailyFreeLimit
+
+/** Where tapping an article on the home grid leads. */
+sealed interface HomeArticleRoute {
+
+  /** The premium paywall with its exit offer, which a checkpoint Flow would not show. */
+  data object PremiumPaywall : HomeArticleRoute
+
+  /** The `article_opened` checkpoint; the dashboard rules decide what happens at the limit. */
+  data class Checkpoint(val dailyLimitReached: Boolean) : HomeArticleRoute
+}
+
+/** Decides where tapping [article] on the home grid leads. The premium-only rule comes first. */
+fun resolveHomeArticleRoute(
+  article: Article,
+  isEntitled: Boolean,
+  todayReadCount: Int,
+  dailyFreeLimit: Int = DAILY_FREE_ARTICLE_LIMIT,
+): HomeArticleRoute = if (requiresPremiumPaywall(article, isEntitled)) {
+  HomeArticleRoute.PremiumPaywall
+} else {
+  HomeArticleRoute.Checkpoint(isDailyLimitReached(todayReadCount, dailyFreeLimit))
+}
