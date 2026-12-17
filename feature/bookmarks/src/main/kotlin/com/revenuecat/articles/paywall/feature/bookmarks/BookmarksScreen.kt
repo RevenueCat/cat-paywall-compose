@@ -56,8 +56,7 @@ import com.revenuecat.articles.paywall.compose.core.designsystem.R
 import com.revenuecat.articles.paywall.core.designsystem.component.PremiumBadge
 import com.revenuecat.articles.paywall.core.designsystem.component.catArticlesSharedElement
 import com.revenuecat.articles.paywall.core.model.Article
-import com.revenuecat.articles.paywall.core.model.ArticleAccess
-import com.revenuecat.articles.paywall.core.model.resolveArticleAccess
+import com.revenuecat.articles.paywall.core.model.requiresPremiumPaywall
 import com.revenuecat.articles.paywall.core.navigation.CatArticlesScreen
 import com.revenuecat.articles.paywall.core.navigation.boundsTransform
 import com.revenuecat.articles.paywall.core.navigation.currentComposeNavigator
@@ -138,10 +137,8 @@ fun BookmarksScreen(
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
             onClick = {
-              // Only the premium part of the rule applies: bookmarks were never quota gated, so
-              // every other result opens the article and the read count does not matter.
-              val access = resolveArticleAccess(article, isEntitled, todayReadCount = 0)
-              if (access == ArticleAccess.PremiumPaywall) {
+              // Bookmarks were never quota gated, so only the premium-only rule applies.
+              if (requiresPremiumPaywall(article, isEntitled)) {
                 premiumPaywallArticle = article
               } else {
                 navigator.navigate(CatArticlesScreen.CatArticle(article))

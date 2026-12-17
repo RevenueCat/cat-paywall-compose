@@ -19,6 +19,8 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.revenuecat.articles.paywall.core.model.Article
+import com.revenuecat.articles.paywall.core.model.Checkpoints
+import com.revenuecat.articles.paywall.core.model.isDailyLimitReached
 import com.revenuecat.articles.paywall.coredata.repository.ArticlesRepository
 import com.revenuecat.articles.paywall.coredata.repository.BookmarksRepository
 import com.revenuecat.articles.paywall.coredata.repository.PaywallsRepository
@@ -26,12 +28,16 @@ import com.revenuecat.articles.paywall.coredata.repository.ReadingTrackerReposit
 import com.revenuecat.purchases.CustomerInfo
 import com.skydoves.sandwich.fold
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,8 +47,8 @@ import javax.inject.Inject
 class CatArticlesViewModel @Inject constructor(
   repository: ArticlesRepository,
   private val bookmarksRepository: BookmarksRepository,
-  paywallsRepository: PaywallsRepository,
-  readingTrackerRepository: ReadingTrackerRepository,
+  private val paywallsRepository: PaywallsRepository,
+  private val readingTrackerRepository: ReadingTrackerRepository,
 ) : ViewModel() {
 
   val uiState: StateFlow<HomeUiState> = repository.fetchArticles()
@@ -82,8 +88,37 @@ class CatArticlesViewModel @Inject constructor(
       initialValue = 0,
     )
 
-  fun toggleBookmark(articleTitle: String) {
-    viewModelScope.launch { bookmarksRepository.toggleBookmark(articleTitle) }
+  // Held here, not in the screen: the checkpoint callback can arrive after a configuration change.
+  private val articlesToOpenChannel = Channel<Article>(Channel.BUFFERED)
+
+  /** Articles to open, each emitted once its `article_opened` checkpoint passes. */
+  val articlesToOpen: Flow<Article> = articlesToOpenChannel.receiveAsFlow()
+
+  fun openArticle(article: Article) {
+    viewModelScope.launch {
+      val todayReadCount = readingTrackerRepository.todayReadCount.first()
+      paywallsRepository.checkpoint(
+        identifier = Checkpoints.ARTICLE_OPENED,
+        customVariables = mapOf(
+          Checkpoints.DAILY_LIMIT_REACHED to isDailyLimitReached(todayReadCount),
+        ),
+      ) {
+        // A purchase in the Flow changes the entitlement this screen shows.
+        refreshCustomerInfo()
+        articlesToOpenChannel.trySend(article)
+      }
+    }
+  }
+
+  fun toggleBookmark(articleTitle: String, entitlementIdentifier: String) {
+    paywallsRepository.checkpoint(Checkpoints.BOOKMARK_TAPPED) { customerInfo ->
+      // A purchase in the Flow changes the entitlement this screen shows.
+      refreshCustomerInfo()
+      // Bookmarks stay premium-only even when the dashboard serves a soft paywall or no Flow.
+      if (customerInfo.entitlements[entitlementIdentifier]?.isActive == true) {
+        viewModelScope.launch { bookmarksRepository.toggleBookmark(articleTitle) }
+      }
+    }
   }
 
   /** Re-reads [customerInfo], which is otherwise read only once per subscription. */

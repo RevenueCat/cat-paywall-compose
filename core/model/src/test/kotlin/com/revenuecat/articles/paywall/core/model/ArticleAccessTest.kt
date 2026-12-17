@@ -15,7 +15,8 @@
  */
 package com.revenuecat.articles.paywall.core.model
 
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -27,61 +28,45 @@ class ArticleAccessTest {
   private val freeArticle = MockUtils.mockArticle
   private val premiumArticle = MockUtils.mockArticle.copy(premium = true)
 
-  // ========== One test per branch ==========
-
-  @Test
-  fun `entitled user opens a free article even over the daily limit`() {
-    val access = resolveArticleAccess(freeArticle, isEntitled = true, todayReadCount = 5)
-
-    assertEquals(ArticleAccess.Open, access)
-  }
+  // ========== Premium-only rule ==========
 
   @Test
   fun `non-entitled user tapping a premium article gets the premium paywall`() {
-    val access = resolveArticleAccess(premiumArticle, isEntitled = false, todayReadCount = 1)
-
-    assertEquals(ArticleAccess.PremiumPaywall, access)
+    assertTrue(requiresPremiumPaywall(premiumArticle, isEntitled = false))
   }
 
   @Test
-  fun `non-entitled user at the daily limit gets the daily limit paywall for a free article`() {
-    val access = resolveArticleAccess(freeArticle, isEntitled = false, todayReadCount = 3)
-
-    assertEquals(ArticleAccess.DailyLimitPaywall, access)
+  fun `entitled user tapping a premium article does not get the premium paywall`() {
+    assertFalse(requiresPremiumPaywall(premiumArticle, isEntitled = true))
   }
 
   @Test
-  fun `non-entitled user under the daily limit opens a free article`() {
-    val access = resolveArticleAccess(freeArticle, isEntitled = false, todayReadCount = 2)
-
-    assertEquals(ArticleAccess.Open, access)
+  fun `a free article never gets the premium paywall`() {
+    assertFalse(requiresPremiumPaywall(freeArticle, isEntitled = false))
+    assertFalse(requiresPremiumPaywall(freeArticle, isEntitled = true))
   }
 
-  // ========== Premium and quota interplay ==========
+  // ========== Daily limit ==========
 
   @Test
-  fun `entitled user opening a premium article at or over the quota opens it`() {
-    assertEquals(
-      ArticleAccess.Open,
-      resolveArticleAccess(premiumArticle, isEntitled = true, todayReadCount = 3),
-    )
-    assertEquals(
-      ArticleAccess.Open,
-      resolveArticleAccess(premiumArticle, isEntitled = true, todayReadCount = 10),
-    )
+  fun `below the daily limit it is not reached`() {
+    assertFalse(isDailyLimitReached(todayReadCount = 0))
+    assertFalse(isDailyLimitReached(todayReadCount = 2))
   }
 
   @Test
-  fun `non-entitled premium article with 0 reads gets the premium paywall, not the quota one`() {
-    val access = resolveArticleAccess(premiumArticle, isEntitled = false, todayReadCount = 0)
-
-    assertEquals(ArticleAccess.PremiumPaywall, access)
+  fun `at the daily limit it is reached`() {
+    assertTrue(isDailyLimitReached(todayReadCount = 3))
   }
 
   @Test
-  fun `non-entitled premium article over the quota gets the premium paywall, not the quota one`() {
-    val access = resolveArticleAccess(premiumArticle, isEntitled = false, todayReadCount = 3)
+  fun `above the daily limit it is reached`() {
+    assertTrue(isDailyLimitReached(todayReadCount = 10))
+  }
 
-    assertEquals(ArticleAccess.PremiumPaywall, access)
+  @Test
+  fun `a custom limit is honored`() {
+    assertFalse(isDailyLimitReached(todayReadCount = 4, dailyFreeLimit = 5))
+    assertTrue(isDailyLimitReached(todayReadCount = 5, dailyFreeLimit = 5))
   }
 }

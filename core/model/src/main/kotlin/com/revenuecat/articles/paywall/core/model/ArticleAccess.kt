@@ -18,25 +18,15 @@ package com.revenuecat.articles.paywall.core.model
 /** How many free articles a user without the premium entitlement can open per day. */
 const val DAILY_FREE_ARTICLE_LIMIT: Int = 3
 
-/** What tapping an article leads to. */
-enum class ArticleAccess {
-  Open,
-  PremiumPaywall,
-  DailyLimitPaywall,
-}
-
 /**
- * Decides what tapping [article] leads to. The order is the rule: a premium article never opens
- * without the entitlement, and the daily free quota never gates it.
+ * Whether tapping [article] must show the premium paywall instead of opening it. A premium article
+ * never opens without the entitlement, and the daily free quota never gates it.
  */
-fun resolveArticleAccess(
-  article: Article,
-  isEntitled: Boolean,
+fun requiresPremiumPaywall(article: Article, isEntitled: Boolean): Boolean =
+  article.premium && !isEntitled
+
+/** Whether [todayReadCount] has used up the daily free quota. */
+fun isDailyLimitReached(
   todayReadCount: Int,
   dailyFreeLimit: Int = DAILY_FREE_ARTICLE_LIMIT,
-): ArticleAccess = when {
-  isEntitled -> ArticleAccess.Open
-  article.premium -> ArticleAccess.PremiumPaywall
-  todayReadCount >= dailyFreeLimit -> ArticleAccess.DailyLimitPaywall
-  else -> ArticleAccess.Open
-}
+): Boolean = todayReadCount >= dailyFreeLimit

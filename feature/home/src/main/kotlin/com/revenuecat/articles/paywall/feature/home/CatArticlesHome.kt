@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,10 +66,9 @@ import com.revenuecat.articles.paywall.core.designsystem.component.PremiumBadge
 import com.revenuecat.articles.paywall.core.designsystem.component.catArticlesSharedElement
 import com.revenuecat.articles.paywall.core.designsystem.theme.CatArticlesTheme
 import com.revenuecat.articles.paywall.core.model.Article
-import com.revenuecat.articles.paywall.core.model.ArticleAccess
 import com.revenuecat.articles.paywall.core.model.DAILY_FREE_ARTICLE_LIMIT
 import com.revenuecat.articles.paywall.core.model.MockUtils.mockArticle
-import com.revenuecat.articles.paywall.core.model.resolveArticleAccess
+import com.revenuecat.articles.paywall.core.model.requiresPremiumPaywall
 import com.revenuecat.articles.paywall.core.navigation.CatArticlesScreen
 import com.revenuecat.articles.paywall.core.navigation.boundsTransform
 import com.revenuecat.articles.paywall.core.navigation.currentComposeNavigator
@@ -93,6 +93,12 @@ fun CatArticlesHome(
   val entitlementIdentifier = stringResource(R.string.entitlement_premium)
   val isEntitled = customerInfo?.entitlements?.get(entitlementIdentifier)?.isActive == true
   var premiumPaywallArticle by rememberSaveable { mutableStateOf<Article?>(null) }
+
+  LaunchedEffect(catArticlesViewModel, composeNavigator) {
+    catArticlesViewModel.articlesToOpen.collect { article ->
+      composeNavigator.navigate(CatArticlesScreen.CatArticle(article))
+    }
+  }
 
   Column(modifier = Modifier.fillMaxSize()) {
     CatArticlesAppBar(
@@ -123,18 +129,16 @@ fun CatArticlesHome(
       sharedTransitionScope = sharedTransitionScope,
       animatedContentScope = animatedContentScope,
       onNavigateToDetails = { article ->
-        when (resolveArticleAccess(article, isEntitled, todayReadCount)) {
-          ArticleAccess.Open -> composeNavigator.navigate(CatArticlesScreen.CatArticle(article))
-          ArticleAccess.PremiumPaywall -> premiumPaywallArticle = article
-          ArticleAccess.DailyLimitPaywall -> composeNavigator.navigate(CatArticlesScreen.Paywalls)
+        // Premium-only articles stay off Checkpoints: a Flow served at a checkpoint never shows
+        // the exit offer that PremiumPaywallDialog does.
+        if (requiresPremiumPaywall(article, isEntitled)) {
+          premiumPaywallArticle = article
+        } else {
+          catArticlesViewModel.openArticle(article)
         }
       },
       onToggleBookmark = { title ->
-        if (isEntitled) {
-          catArticlesViewModel.toggleBookmark(title)
-        } else {
-          composeNavigator.navigate(CatArticlesScreen.Paywalls)
-        }
+        catArticlesViewModel.toggleBookmark(title, entitlementIdentifier)
       },
     )
   }
